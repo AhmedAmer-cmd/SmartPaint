@@ -1,0 +1,206 @@
+@startuml SmartPaint
+title SmartPaint - UML Class Diagram
+skinparam classAttributeIconSize 0
+skinparam shadowing false
+skinparam nodesep 40
+skinparam ranksep 60
+
+package "smartpaint" {
+  class Main {
+    +{static} main(args : String[]) : void
+  }
+  class SmartPaintApp {
+    -drawing : Drawing
+    -fileManager : DrawingFileManager
+    -hint : TextLabel
+    -currentType : ShapeType
+    -currentTool : Tool
+    +start(stage : Stage) : void
+    -runSafely(action : EventAction) : void
+    -redraw() : void
+  }
+}
+
+package "smartpaint.interfaces" {
+  interface Movable {
+    +moveBy(dx : double, dy : double)
+  }
+  interface Resizable {
+    +resize(factor : double) <<throws InvalidShapeException>>
+  }
+  interface Colorable {
+    +setFill(color : Color)
+    +setStroke(color : Color)
+  }
+  interface Selectable {
+    +select()
+    +deselect()
+    +isSelected() : boolean
+  }
+}
+
+package "smartpaint.shapes" {
+  abstract class Shape {
+    #id : int
+    #x : double
+    #y : double
+    #fillColor : Color
+    #strokeColor : Color
+    #strokeWidth : double
+    #selected : boolean
+    +moveBy(dx : double, dy : double)
+    +setFill(color : Color)
+    +setStroke(color : Color)
+    +toString() : String
+    +{abstract} draw(gc : GraphicsContext)
+    +{abstract} contains(px : double, py : double) : boolean
+    +{abstract} resize(factor : double)
+    +{abstract} area() : double
+    +{abstract} getType() : ShapeType
+    +{abstract} toFileLine() : String
+    +{abstract} loadGeometry(values : double[])
+    +{abstract} fitToDrag(x1, y1, x2, y2 : double)
+  }
+  class CircleShape {
+    -radius : double
+  }
+  class RectangleShape {
+    -width : double
+    -height : double
+  }
+  class LineShape {
+    -endX : double
+    -endY : double
+    +moveBy(dx : double, dy : double)
+  }
+  class TriangleShape {
+    -x2 : double
+    -y2 : double
+    -x3 : double
+    -y3 : double
+    +moveBy(dx : double, dy : double)
+  }
+  class EllipseShape {
+    -radiusX : double
+    -radiusY : double
+  }
+}
+
+package "smartpaint.enums" {
+  enum ShapeType {
+    CIRCLE
+    RECTANGLE
+    LINE
+    TRIANGLE
+    ELLIPSE
+    -label : String
+    +getLabel() : String
+    +{abstract} create(x : double, y : double) : Shape
+  }
+  enum Tool {
+    DRAW
+    SELECT
+    MOVE
+    RESIZE
+    RECOLOR
+    -label : String
+    +getLabel() : String
+  }
+}
+
+package "smartpaint.model" {
+  class Drawing {
+    -shapes : ArrayList<Shape>
+    +add(shape : Shape)
+    +remove(shape : Shape)
+    +clear()
+    +getSelected() : Shape
+    +requireSelected() : Shape
+    +select(shape : Shape)
+    +findShapeAt(x : double, y : double) : Shape
+    +getShapes() : ArrayList<Shape>
+  }
+  class "Layer<T extends Shape>" as Layer {
+    -items : ArrayList<T>
+    +add(shape : T)
+    +remove(shape : T) : boolean
+    +getAll() : ArrayList<T>
+    +get(index : int) : T
+    +size() : int
+  }
+  class LayerDemo {
+    +{static} main(args : String[]) : void
+  }
+  class TextLabel {
+    -text : String
+    -x : double
+    -y : double
+    +moveBy(dx : double, dy : double)
+    +setFill(color : Color)
+    +setStroke(color : Color)
+    +draw(gc : GraphicsContext)
+  }
+}
+
+package "smartpaint.utils" {
+  class DrawingFileManager {
+    +save(drawing : Drawing, file : File)
+    +load(file : File) : LoadResult
+    +parseLine(line : String, lineNumber : int) : Shape
+  }
+  class LoadResult {
+    -shapes : Layer<Shape>
+    -errors : ArrayList<DrawingFileException>
+  }
+}
+
+package "smartpaint.exceptions" {
+  class Exception
+  class RuntimeException
+  class InvalidShapeException <<checked>>
+  class ShapeNotSelectedException <<unchecked>>
+  class DrawingFileException <<checked>> {
+    +DrawingFileException(message : String, cause : Throwable)
+  }
+}
+
+' inheritance
+Shape <|-- CircleShape
+Shape <|-- RectangleShape
+Shape <|-- LineShape
+Shape <|-- TriangleShape
+Shape <|-- EllipseShape
+Exception <|-- RuntimeException
+Exception <|-- InvalidShapeException
+RuntimeException <|-- ShapeNotSelectedException
+Exception <|-- DrawingFileException
+
+' interface implementation
+Movable <|.. Shape
+Resizable <|.. Shape
+Colorable <|.. Shape
+Selectable <|.. Shape
+Movable <|.. TextLabel
+Colorable <|.. TextLabel
+
+' composition, aggregation, association
+SmartPaintApp *-- "1" Drawing
+SmartPaintApp *-- "1" DrawingFileManager
+SmartPaintApp *-- "1" TextLabel
+SmartPaintApp --> "1" ShapeType : current
+SmartPaintApp --> "1" Tool : current
+Drawing o-- "0..*" Shape
+Layer o-- "0..*" Shape
+LoadResult *-- "1" Layer
+LoadResult o-- "0..*" DrawingFileException
+DrawingFileManager +-- LoadResult
+LayerDemo ..> Layer
+Main ..> SmartPaintApp : launches
+ShapeType ..> Shape : <<create>>
+Shape ..> ShapeType
+DrawingFileManager ..> Drawing
+DrawingFileManager ..> ShapeType
+Drawing ..> ShapeNotSelectedException : <<throws>>
+Shape ..> InvalidShapeException : <<throws>>
+DrawingFileManager ..> DrawingFileException : <<throws>>
+@enduml
